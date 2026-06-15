@@ -6,6 +6,7 @@ const { randomUUID } = require('crypto');
 const PORT = Number(process.env.PORT || 4210);
 const DATA_FILE = path.join(__dirname, 'data', 'store.json');
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
+const TOKEN_TTL = 24 * 60 * 60 * 1000;
 
 const statusLabels = {
   intake: '待建档',
@@ -18,6 +19,14 @@ const statusLabels = {
 };
 
 const materialTypes = ['古籍', '档案', '手稿', '拓片', '地图'];
+
+const defaultUsers = [
+  { username: 'admin', password: 'admin123', name: '系统管理员', role: 'admin' },
+  { username: 'curator', password: 'curator123', name: '馆务办公室', role: 'curator' },
+  { username: 'restorer', password: 'restorer123', name: '修复师', role: 'restorer' }
+];
+
+const activeTokens = new Map();
 
 const defaultStore = {
   projects: [
@@ -372,8 +381,183 @@ function pauseProject(project, payload) {
   project.updatedAt = nowIso();
 }
 
+function login(payload) {
+  required(payload, ['username', 'password']);
+  const user = defaultUsers.find(
+    u => u.username === String(payload.username).trim() && u.password === String(payload.password).trim()
+  );
+  if (!user) {
+    throw new Error('用户名或密码错误');
+  }
+  const token = randomUUID();
+  const expiresAt = Date.now() + TOKEN_TTL;
+  activeTokens.set(token, { username: user.username, name: user.name, role: user.role, expiresAt });
+  return {
+    token,
+    user: { username: user.username, name: user.name, role: user.role }
+  };
+}
+
+function logout(token) {
+  if (token && activeTokens.has(token)) {
+    activeTokens.delete(token);
+  }
+}
+
+function authenticate(req) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token || !activeTokens.has(token)) {
+    return null;
+  }
+  const session = activeTokens.get(token);
+  if (session.expiresAt < Date.now()) {
+    activeTokens.delete(token);
+    return null;
+  }
+  return { token, session };
+}
+
+function canExport(session) {
+  if (!session) return false;
+  return ['admin', 'curator'].includes(session.role);
+}
+
+function parseCsvValue(value) {
+  const str = String(value ?? '');
+  if (/[",\n]/.test(str)) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+
+function getOwnerUnits(store) {
+  return [...new Set(store.projects.map(p => p.ownerUnit).filter(Boolean))].sort();
+}
+
+function filterProjects(store, filters) {
+  let result = store.projects.slice();
+
+  if (filters.status && filters.status !== 'all') {
+    result = result.filter(p => p.status === filters.status);
+  }
+
+  if (filters.ownerUnit && filters.ownerUnit !== 'all') {
+    result = result.filter(p => p.ownerUnit === filters.ownerUnit);
+  }
+
+  if (filters.materialType && filters.materialType !== 'all') {
+    result = result.filter(p => p.item?.materialType === filters.materialType);
+  }
+
+  if (filters.startDate) {
+    const start = new Date(filters.startDate).getTime();
+    result = result.filter(p => new Date(p.createdAt).getTime() >= start);
+  }
+
+  if (filters.endDate) {
+    const end = new Date(filters.endDate).getTime() + 24 * 60 * 60 * 1000 - 1;
+    result = result.filter(p => new Date(p.createdAt).getTime() <= end);
+  }
+
+  return result.sort((a, b) => String(a.projectNo).localeCompare(String(b.projectNo)));
+}
+
+function buildExportCsv(projects) {
+  const headers = ['项目编号', '题名', '预算(元)', '工时(小时)', '当前状态', '入库位置'];
+  const rows = projects.map(p => [
+    p.projectNo,
+    p.item?.title || '',
+    p.approval?.budget || 0,
+    totalHours(p),
+    statusLabels[p.status] || p.status,
+    p.archive?.location || p.item?.storagePlace || ''
+  ]);
+
+  const lines = [headers, ...rows].map(row => row.map(parseCsvValue).join(','));
+  return '\uFEFF' + lines.join('\r\n');
+}
+
 async function handleApi(req, res, pathname) {
   const store = readStore();
+
+  if (req.method === 'POST' && pathname === '/api/auth/login') {
+    const payload = await readBody(req);
+    try {
+      const result = login(payload);
+      sendJson(res, 200, result);
+    } catch (error) {
+      sendError(res, 401, error.message);
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/logout') {
+    const auth = authenticate(req);
+    if (auth) {
+      logout(auth.token);
+    }
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/auth/me') {
+    const auth = authenticate(req);
+    if (!auth) {
+      sendError(res, 401, '未登录');
+      return;
+    }
+    sendJson(res, 200, { user: auth.session });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/export/options') {
+    const auth = authenticate(req);
+    if (!auth) {
+      sendError(res, 401, '未登录');
+      return;
+    }
+    if (!canExport(auth.session)) {
+      sendError(res, 403, '无导出权限');
+      return;
+    }
+    sendJson(res, 200, {
+      statuses: statusLabels,
+      materialTypes,
+      ownerUnits: getOwnerUnits(store)
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/export/projects') {
+    const auth = authenticate(req);
+    if (!auth) {
+      sendError(res, 401, '未登录');
+      return;
+    }
+    if (!canExport(auth.session)) {
+      sendError(res, 403, '无导出权限');
+      return;
+    }
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const filters = {
+      status: url.searchParams.get('status') || 'all',
+      ownerUnit: url.searchParams.get('ownerUnit') || 'all',
+      materialType: url.searchParams.get('materialType') || 'all',
+      startDate: url.searchParams.get('startDate') || '',
+      endDate: url.searchParams.get('endDate') || ''
+    };
+    const filtered = filterProjects(store, filters);
+    const csv = buildExportCsv(filtered);
+    const filename = `修复项目台账_${new Date().toISOString().slice(0, 10)}.csv`;
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': Buffer.byteLength(csv)
+    });
+    res.end(csv);
+    return;
+  }
 
   if (req.method === 'GET' && pathname === '/api/dashboard') {
     sendJson(res, 200, getDashboard(store));

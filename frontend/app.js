@@ -1,7 +1,12 @@
 const state = {
   dashboard: null,
   statusFilter: 'all',
-  pendingSubmit: null
+  pendingSubmit: null,
+  auth: {
+    token: localStorage.getItem('rw_auth_token') || '',
+    user: null
+  },
+  exportOptions: null
 };
 
 const money = new Intl.NumberFormat('zh-CN', {
@@ -13,6 +18,11 @@ const money = new Intl.NumberFormat('zh-CN', {
 const els = {
   statusFilter: document.querySelector('#statusFilter'),
   refreshBtn: document.querySelector('#refreshBtn'),
+  exportBtn: document.querySelector('#exportBtn'),
+  loginBtn: document.querySelector('#loginBtn'),
+  logoutBtn: document.querySelector('#logoutBtn'),
+  userInfo: document.querySelector('#userInfo'),
+  userName: document.querySelector('#userName'),
   intakeForm: document.querySelector('#intakeForm'),
   formMessage: document.querySelector('#formMessage'),
   projectList: document.querySelector('#projectList'),
@@ -29,19 +39,50 @@ const els = {
   dialogCancelBtn: document.querySelector('#dialogCancelBtn'),
   dialogTitle: document.querySelector('#dialogTitle'),
   dialogBody: document.querySelector('#dialogBody'),
-  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn')
+  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn'),
+  loginDialog: document.querySelector('#loginDialog'),
+  loginForm: document.querySelector('#loginForm'),
+  closeLoginBtn: document.querySelector('#closeLoginBtn'),
+  loginCancelBtn: document.querySelector('#loginCancelBtn'),
+  loginSubmitBtn: document.querySelector('#loginSubmitBtn'),
+  loginMessage: document.querySelector('#loginMessage'),
+  exportDialog: document.querySelector('#exportDialog'),
+  exportForm: document.querySelector('#exportForm'),
+  closeExportBtn: document.querySelector('#closeExportBtn'),
+  exportCancelBtn: document.querySelector('#exportCancelBtn'),
+  exportSubmitBtn: document.querySelector('#exportSubmitBtn'),
+  exportStatus: document.querySelector('#exportStatus'),
+  exportOwnerUnit: document.querySelector('#exportOwnerUnit'),
+  exportMaterialType: document.querySelector('#exportMaterialType'),
+  exportStartDate: document.querySelector('#exportStartDate'),
+  exportEndDate: document.querySelector('#exportEndDate'),
+  exportMessage: document.querySelector('#exportMessage')
 };
 
 async function request(url, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (state.auth.token) {
+    headers['Authorization'] = `Bearer ${state.auth.token}`;
+  }
   const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     ...options
   });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || '请求失败');
+  if (response.status === 401) {
+    clearAuth();
   }
-  return data;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || '请求失败');
+    }
+    return data;
+  }
+  if (!response.ok) {
+    throw new Error('请求失败');
+  }
+  return response;
 }
 
 function escapeHtml(value) {
@@ -61,6 +102,155 @@ function formatTime(value) {
     hour: '2-digit',
     minute: '2-digit'
   });
+}
+
+function setAuth(token, user) {
+  state.auth.token = token;
+  state.auth.user = user;
+  if (token) {
+    localStorage.setItem('rw_auth_token', token);
+  } else {
+    localStorage.removeItem('rw_auth_token');
+  }
+  renderAuth();
+}
+
+function clearAuth() {
+  setAuth('', null);
+}
+
+function canExport() {
+  return state.auth.user && ['admin', 'curator'].includes(state.auth.user.role);
+}
+
+function renderAuth() {
+  if (state.auth.user) {
+    els.loginBtn.classList.add('hidden');
+    els.userInfo.classList.remove('hidden');
+    els.userName.textContent = state.auth.user.name;
+  } else {
+    els.loginBtn.classList.remove('hidden');
+    els.userInfo.classList.add('hidden');
+  }
+  els.exportBtn.disabled = !canExport();
+}
+
+async function checkAuth() {
+  if (!state.auth.token) {
+    clearAuth();
+    return;
+  }
+  try {
+    const data = await request('/api/auth/me');
+    setAuth(state.auth.token, data.user);
+  } catch {
+    clearAuth();
+  }
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  els.loginMessage.textContent = '';
+  els.loginSubmitBtn.disabled = true;
+  try {
+    const payload = formValues(els.loginForm);
+    const data = await request('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    setAuth(data.token, data.user);
+    els.loginDialog.close();
+    els.loginForm.reset();
+  } catch (error) {
+    els.loginMessage.textContent = error.message;
+  } finally {
+    els.loginSubmitBtn.disabled = false;
+  }
+}
+
+async function handleLogout() {
+  try {
+    await request('/api/auth/logout', { method: 'POST' });
+  } finally {
+    clearAuth();
+  }
+}
+
+async function loadExportOptions() {
+  try {
+    state.exportOptions = await request('/api/export/options');
+    renderExportOptions();
+  } catch (error) {
+    els.exportMessage.textContent = error.message;
+  }
+}
+
+function renderExportOptions() {
+  if (!state.exportOptions) return;
+
+  els.exportStatus.innerHTML = [
+    '<option value="all">全部状态</option>',
+    ...Object.entries(state.exportOptions.statuses).map(([value, label]) => `<option value="${value}">${label}</option>`)
+  ].join('');
+
+  els.exportOwnerUnit.innerHTML = [
+    '<option value="all">全部单位</option>',
+    ...state.exportOptions.ownerUnits.map(unit => `<option value="${escapeHtml(unit)}">${escapeHtml(unit)}</option>`)
+  ].join('');
+
+  els.exportMaterialType.innerHTML = [
+    '<option value="all">全部类型</option>',
+    ...state.exportOptions.materialTypes.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`)
+  ].join('');
+}
+
+function openExportDialog() {
+  if (!canExport()) {
+    alert('请先使用管理员或馆务账号登录后再导出台账');
+    return;
+  }
+  els.exportMessage.textContent = '';
+  loadExportOptions();
+  els.exportDialog.showModal();
+}
+
+async function handleExport(event) {
+  event.preventDefault();
+  els.exportMessage.textContent = '';
+  els.exportSubmitBtn.disabled = true;
+  try {
+    const params = new URLSearchParams({
+      status: els.exportStatus.value,
+      ownerUnit: els.exportOwnerUnit.value,
+      materialType: els.exportMaterialType.value,
+      startDate: els.exportStartDate.value || '',
+      endDate: els.exportEndDate.value || ''
+    });
+
+    const response = await request(`/api/export/projects?${params.toString()}`, {
+      headers: { 'Content-Type': '' }
+    });
+
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/);
+    const filename = match ? decodeURIComponent(match[1]) : `修复项目台账_${new Date().toISOString().slice(0, 10)}.csv`;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    els.exportDialog.close();
+  } catch (error) {
+    els.exportMessage.textContent = error.message;
+  } finally {
+    els.exportSubmitBtn.disabled = false;
+  }
 }
 
 function badgeClass(project) {
@@ -324,6 +514,24 @@ els.actionForm.addEventListener('submit', submitAction);
 els.closeDialogBtn.addEventListener('click', () => els.actionDialog.close());
 els.dialogCancelBtn.addEventListener('click', () => els.actionDialog.close());
 
-loadDashboard().catch(error => {
-  els.projectList.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+els.loginBtn.addEventListener('click', () => {
+  els.loginMessage.textContent = '';
+  els.loginDialog.showModal();
 });
+els.closeLoginBtn.addEventListener('click', () => els.loginDialog.close());
+els.loginCancelBtn.addEventListener('click', () => els.loginDialog.close());
+els.loginForm.addEventListener('submit', handleLogin);
+els.logoutBtn.addEventListener('click', handleLogout);
+
+els.exportBtn.addEventListener('click', openExportDialog);
+els.closeExportBtn.addEventListener('click', () => els.exportDialog.close());
+els.exportCancelBtn.addEventListener('click', () => els.exportDialog.close());
+els.exportForm.addEventListener('submit', handleExport);
+
+(async function init() {
+  renderAuth();
+  await checkAuth();
+  await loadDashboard().catch(error => {
+    els.projectList.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+  });
+})();

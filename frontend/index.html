@@ -14,7 +14,13 @@
       </div>
       <div class="top-actions">
         <select id="statusFilter" aria-label="按状态筛选"></select>
+        <button id="exportBtn" class="secondary-btn" type="button">导出台账</button>
         <button id="refreshBtn" class="secondary-btn" type="button">刷新</button>
+        <button id="loginBtn" class="primary-btn" type="button">登录</button>
+        <div id="userInfo" class="user-info hidden">
+          <span id="userName"></span>
+          <button id="logoutBtn" class="secondary-btn" type="button">退出</button>
+        </div>
       </div>
     </header>
 
@@ -144,6 +150,75 @@
         <div class="dialog-actions">
           <button class="secondary-btn" type="button" id="dialogCancelBtn">取消</button>
           <button class="primary-btn" type="submit" id="dialogSubmitBtn">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="loginDialog">
+      <form id="loginForm" method="dialog">
+        <div class="dialog-head">
+          <h2>用户登录</h2>
+          <button id="closeLoginBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="dialog-body">
+          <label class="full">
+            用户名
+            <input name="username" required placeholder="admin / curator / restorer" />
+          </label>
+          <label class="full">
+            密码
+            <input name="password" type="password" required placeholder="admin123 / curator123 / restorer123" />
+          </label>
+          <p id="loginMessage" class="form-message full"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="secondary-btn" type="button" id="loginCancelBtn">取消</button>
+          <button class="primary-btn" type="submit" id="loginSubmitBtn">登录</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="exportDialog">
+      <form id="exportForm" method="dialog">
+        <div class="dialog-head">
+          <h2>导出台账</h2>
+          <button id="closeExportBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="dialog-body">
+          <label>
+            项目状态
+            <select id="exportStatus" name="status">
+              <option value="all">全部状态</option>
+            </select>
+          </label>
+          <label>
+            送修单位
+            <select id="exportOwnerUnit" name="ownerUnit">
+              <option value="all">全部单位</option>
+            </select>
+          </label>
+          <label>
+            载体类型
+            <select id="exportMaterialType" name="materialType">
+              <option value="all">全部类型</option>
+            </select>
+          </label>
+          <label>
+            开始日期
+            <input id="exportStartDate" name="startDate" type="date" />
+          </label>
+          <label class="full">
+            结束日期
+            <input id="exportEndDate" name="endDate" type="date" />
+          </label>
+          <div class="export-preview full">
+            <span class="export-note">导出内容包含：项目编号、题名、预算、工时、当前状态、入库位置</span>
+            <p id="exportMessage" class="form-message"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="secondary-btn" type="button" id="exportCancelBtn">取消</button>
+          <button class="primary-btn" type="submit" id="exportSubmitBtn">导出 CSV</button>
         </div>
       </form>
     </dialog>
