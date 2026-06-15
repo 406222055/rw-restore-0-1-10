@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rw-restore 古籍/档案修复项目管理</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Restoration Workbench</p>
+        <h1>古籍/档案修复项目管理</h1>
+      </div>
+      <div class="top-actions">
+        <select id="statusFilter" aria-label="按状态筛选"></select>
+        <button id="refreshBtn" class="secondary-btn" type="button">刷新</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="workspace">
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <span>全部项目</span>
+            <strong id="totalProjects">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>进行中</span>
+            <strong id="activeProjects">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>待评估</span>
+            <strong id="waitingAssessment">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>修复处理中</span>
+            <strong id="restoringCount">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>已入库</span>
+            <strong id="archivedCount">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span>立项预算</span>
+            <strong id="budgetAmount">¥0</strong>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>项目队列</h2>
+            <p>从建档、评估、立项、修复、复核到入库。</p>
+          </div>
+          <span id="hoursBadge" class="summary-badge">工时 0h</span>
+        </div>
+        <div id="projectList" class="project-list"></div>
+      </section>
+
+      <aside class="side-panel">
+        <h2>新增修复项目</h2>
+        <form id="intakeForm" class="form-grid">
+          <label class="full">
+            题名
+            <input name="title" required value="明清契约文书一组" />
+          </label>
+          <label>
+            载体类型
+            <select name="materialType">
+              <option>古籍</option>
+              <option selected>档案</option>
+              <option>手稿</option>
+              <option>拓片</option>
+              <option>地图</option>
+            </select>
+          </label>
+          <label>
+            年代
+            <input name="era" value="清末" />
+          </label>
+          <label>
+            数量
+            <input name="volumeCount" type="number" min="1" value="18" />
+          </label>
+          <label>
+            馆藏号
+            <input name="code" value="DA-QM-118" />
+          </label>
+          <label>
+            损伤等级
+            <select name="damageLevel">
+              <option>轻度</option>
+              <option selected>中度</option>
+              <option>重度</option>
+              <option>濒危</option>
+            </select>
+          </label>
+          <label>
+            优先级
+            <select name="priority">
+              <option value="normal">普通</option>
+              <option value="urgent">加急</option>
+              <option value="low">低</option>
+            </select>
+          </label>
+          <label>
+            来源
+            <select name="source">
+              <option>馆藏修复</option>
+              <option>馆藏抢救</option>
+              <option>展陈借调前处理</option>
+              <option>委托修复</option>
+            </select>
+          </label>
+          <label>
+            存放位置
+            <input name="storagePlace" value="待修复架 C-01" />
+          </label>
+          <label>
+            送修单位
+            <input name="ownerUnit" required value="区档案馆" />
+          </label>
+          <label>
+            联系人
+            <input name="contactName" required value="赵老师" />
+          </label>
+          <label>
+            电话
+            <input name="contactPhone" value="13700003333" />
+          </label>
+          <button class="primary-btn full" type="submit">创建项目</button>
+          <p id="formMessage" class="form-message"></p>
+        </form>
+      </aside>
+    </main>
+
+    <dialog id="actionDialog">
+      <form id="actionForm" method="dialog">
+        <div class="dialog-head">
+          <h2 id="dialogTitle">处理项目</h2>
+          <button id="closeDialogBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div id="dialogBody" class="dialog-body"></div>
+        <div class="dialog-actions">
+          <button class="secondary-btn" type="button" id="dialogCancelBtn">取消</button>
+          <button class="primary-btn" type="submit" id="dialogSubmitBtn">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

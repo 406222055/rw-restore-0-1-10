@@ -1,0 +1,114 @@
+{
+  "projects": [
+    {
+      "id": "prj-demo-001",
+      "projectNo": "RW20260615001",
+      "status": "restoring",
+      "priority": "urgent",
+      "source": "馆藏抢救",
+      "ownerUnit": "地方文献馆",
+      "contactName": "许老师",
+      "contactPhone": "13800001111",
+      "createdAt": "2026-06-15T01:20:00.000Z",
+      "updatedAt": "2026-06-15T04:30:00.000Z",
+      "item": {
+        "title": "清代地方志残卷",
+        "materialType": "古籍",
+        "era": "清代",
+        "volumeCount": 3,
+        "code": "GJ-QL-009",
+        "damageLevel": "重度",
+        "storagePlace": "古籍库 A-03"
+      },
+      "assessment": {
+        "damageSummary": "书脊断裂，前后护叶霉斑明显，部分页角缺损，局部有虫蛀孔。",
+        "plan": "先做除尘、杀虫和纸张稳定处理，再补纸、接书脊、重装函套。",
+        "assessor": "周岚",
+        "riskLevel": "高",
+        "assessedAt": "2026-06-15T02:10:00.000Z"
+      },
+      "approval": {
+        "budget": 12800,
+        "expectedDays": 18,
+        "approver": "馆务办公室",
+        "approvedAt": "2026-06-15T02:45:00.000Z"
+      },
+      "tasks": [
+        {
+          "id": "tsk-demo-001",
+          "stage": "除尘杀虫",
+          "operator": "陈一",
+          "hours": 3,
+          "notes": "完成封面、书口和内页逐页低吸力除尘，已送入低温杀虫柜。",
+          "createdAt": "2026-06-15T04:30:00.000Z"
+        }
+      ],
+      "qc": null,
+      "archive": null
+    },
+    {
+      "id": "prj-demo-002",
+      "projectNo": "RW20260615002",
+      "status": "archived",
+      "priority": "normal",
+      "source": "展陈借调前处理",
+      "ownerUnit": "市档案馆",
+      "contactName": "林主任",
+      "contactPhone": "13900002222",
+      "createdAt": "2026-06-14T01:10:00.000Z",
+      "updatedAt": "2026-06-15T03:00:00.000Z",
+      "item": {
+        "title": "民国商会往来函件",
+        "materialType": "档案",
+        "era": "民国",
+        "volumeCount": 42,
+        "code": "DA-MG-217",
+        "damageLevel": "中度",
+        "storagePlace": "档案库 B-12"
+      },
+      "assessment": {
+        "damageSummary": "折痕处脆裂，局部墨迹晕染，金属钉锈蚀造成纸面污染。",
+        "plan": "拆除锈蚀金属件，局部加固脆裂折痕，完成平整和无酸夹存放。",
+        "assessor": "周岚",
+        "riskLevel": "中",
+        "assessedAt": "2026-06-14T02:00:00.000Z"
+      },
+      "approval": {
+        "budget": 5600,
+        "expectedDays": 7,
+        "approver": "档案保护科",
+        "approvedAt": "2026-06-14T03:00:00.000Z"
+      },
+      "tasks": [
+        {
+          "id": "tsk-demo-002",
+          "stage": "拆钉除锈",
+          "operator": "罗立",
+          "hours": 2.5,
+          "notes": "拆除 19 处锈蚀金属钉，锈斑处已做隔离处理。",
+          "createdAt": "2026-06-14T07:00:00.000Z"
+        },
+        {
+          "id": "tsk-demo-003",
+          "stage": "局部加固",
+          "operator": "罗立",
+          "hours": 4,
+          "notes": "完成 31 页折痕加固，入无酸夹。",
+          "createdAt": "2026-06-14T10:20:00.000Z"
+        }
+      ],
+      "qc": {
+        "result": "pass",
+        "inspector": "秦望",
+        "notes": "页序完整，加固处无明显翘边，夹存编号和目录一致。",
+        "checkedAt": "2026-06-15T02:20:00.000Z"
+      },
+      "archive": {
+        "location": "修复回库架 R-02",
+        "handler": "秦望",
+        "notes": "已归还档案库，移交单号 JH-20260615-02。",
+        "archivedAt": "2026-06-15T03:00:00.000Z"
+      }
+    }
+  ]
+}

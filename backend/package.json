@@ -1,0 +1,10 @@
+{
+  "name": "rw-restore-backend",
+  "version": "1.0.0",
+  "description": "古籍/档案修复项目管理系统后端",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}
